@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>EdERSA · Obras — Simulador de ahorro</title>
+<!--
+  ============================================================
+  SIMULADOR DE AHORRO POR OBRA  —  vista "Obras" del shell EdERSA
+  ============================================================
+  Página 100% estática (no necesita servidor → no se duerme).
+  Todo el cálculo corre en el navegador, replicando el modelo
+  del Excel "Ahorro_teorico_enlatados_vivienda_tipo.xlsx"
+  (hoja Coef_usos). Verificado contra la hoja Planilla_intervenciones.
+
+  Modelo (por vivienda tipo + estación):
+    - El consumo se reparte en 3 usos: climatización, agua caliente, resto.
+    - Climatización (celulosa, estufa, split): los % NO se suman, se
+      encadenan  ->  1 - Π(1 - coef).
+    - Agua caliente (timer, solar): se suman, tope 100%.
+    - Split en vivienda SIN aire, en verano: suma consumo nuevo (split_extra).
+  Es un ahorro TEÓRICO, en kWh (sin pesos).
+  ============================================================
+-->
+<style>
+  :root{
+    --navy:#14366b; --navy2:#1d4785; --amber:#f2b705;
+    --ink:#0b2850; --bg:#f4f6f9; --card:#ffffff; --line:#e3e8ef;
+    --muted:#64748b; --clima:#e4713b; --acs:#2f86c4; --resto:#aab4c2;
+    --save:#1f9d57; --neg:#d6453d;
+    --radius:12px;
+  }
+  *{ box-sizing:border-box; }
+  html,body{ margin:0; }
+  body{
+    font-family:"Segoe UI",system-ui,-apple-system,Arial,sans-serif;
+    background:var(--bg); color:#15233b; line-height:1.5;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{ max-width:1000px; margin:0 auto; padding:20px 18px 60px; }
+
+  /* ---- encabezado ---- */
+  .head h1{ font-size:22px; margin:0 0 4px; color:var(--ink); }
+  .head p{ margin:0; color:var(--muted); font-size:14px; max-width:70ch; }
+
+  /* ---- bloque genérico ---- */
+  .block{ background:var(--card); border:1px solid var(--line);
+    border-radius:var(--radius); padding:18px; margin-top:18px; }
+  .block h2{ font-size:15px; margin:0 0 14px; color:var(--ink);
+    text-transform:uppercase; letter-spacing:.04em; }
+  .block h2 small{ text-transform:none; letter-spacing:0; font-weight:400;
+    color:var(--muted); font-size:13px; }
+
+  /* ---- controles ---- */
+  .ctrl-row{ display:flex; flex-wrap:wrap; gap:22px; align-items:flex-end; }
+  .ctrl{ display:flex; flex-direction:column; gap:7px; }
+  .ctrl > span.lbl{ font-size:12px; font-weight:600; color:var(--muted);
+    text-transform:uppercase; letter-spacing:.03em; }
+  .chips{ display:flex; gap:6px; flex-wrap:wrap; }
+  .chip{ cursor:pointer; border:1px solid var(--line); background:#fff;
+    border-radius:9px; padding:7px 12px; font:inherit; font-size:13px;
+    color:#33425c; transition:.12s; min-width:42px; text-align:center; }
+  .chip:hover{ border-color:var(--navy2); }
+  .chip.on{ background:var(--navy); border-color:var(--navy); color:#fff; font-weight:600; }
+  .seg{ display:inline-flex; border:1px solid var(--line); border-radius:9px; overflow:hidden; }
+  .seg button{ font:inherit; font-size:13px; border:0; background:#fff; cursor:pointer;
+    padding:8px 16px; color:#33425c; transition:.12s; }
+  .seg button.on{ background:var(--amber); color:#3a2e00; font-weight:700; }
+  .consumo{ display:flex; align-items:center; gap:8px; }
+  .consumo input{ width:110px; font:inherit; font-size:15px; padding:8px 10px;
+    border:1px solid var(--line); border-radius:9px; text-align:right; }
+  .consumo .u{ font-size:13px; color:var(--muted); }
+  .mini{ font:inherit; font-size:12px; cursor:pointer; background:#eef2f7;
+    border:1px solid var(--line); border-radius:7px; padding:6px 9px; color:#45506a; }
+  .mini:hover{ background:#e2e8f1; }
+  .tipo-desc{ margin-top:12px; font-size:13px; color:var(--muted); }
+  .tipo-desc b{ color:#2c3a54; }
+
+  /* ---- reparto (barra apilada) ---- */
+  .stack{ display:flex; height:34px; border-radius:8px; overflow:hidden; border:1px solid var(--line); }
+  .stack > div{ display:flex; align-items:center; justify-content:center; color:#fff;
+    font-size:12px; font-weight:600; min-width:0; overflow:hidden; white-space:nowrap; }
+  .legend{ display:flex; gap:16px; flex-wrap:wrap; margin-top:10px; font-size:12.5px; color:#45506a; }
+  .legend span{ display:inline-flex; align-items:center; gap:6px; }
+  .dot{ width:11px; height:11px; border-radius:3px; display:inline-block; }
+
+  /* ---- obra por obra ---- */
+  .obra{ display:grid; grid-template-columns:200px 1fr auto; gap:14px; align-items:center;
+    padding:12px 0; border-top:1px solid var(--line); }
+  .obra:first-of-type{ border-top:0; }
+  .obra .n{ display:flex; align-items:center; gap:10px; }
+  .ic{ width:34px; height:34px; border-radius:9px; flex:none; display:flex;
+    align-items:center; justify-content:center; font-size:18px; }
+  .obra .nm{ font-weight:600; font-size:14px; color:#1d2c47; }
+  .obra .tag{ font-size:11px; color:var(--muted); }
+  .barwrap{ position:relative; background:#eef1f5; border-radius:7px; height:26px; }
+  .bar{ position:absolute; top:0; bottom:0; left:0; border-radius:7px;
+    background:var(--save); transition:width .25s; }
+  .bar.neg{ background:var(--neg); }
+  .obra .val{ text-align:right; min-width:120px; }
+  .obra .kwh{ font-weight:700; font-size:16px; color:#15233b; }
+  .obra .kwh.neg{ color:var(--neg); }
+  .obra .kwh.zero{ color:var(--muted); }
+  .obra .pct{ font-size:12.5px; color:var(--muted); }
+  .nota{ grid-column:2 / 4; font-size:12px; color:var(--muted); margin-top:-4px; }
+  .warn{ color:#b23b2f; font-weight:600; }
+
+  /* ---- armá tu combo ---- */
+  .combo-grid{ display:grid; grid-template-columns:1.1fr .9fr; gap:20px; }
+  @media(max-width:720px){ .combo-grid{ grid-template-columns:1fr; } }
+  .uso-group{ margin-bottom:14px; }
+  .uso-group > .gl{ font-size:12px; font-weight:700; color:var(--muted);
+    text-transform:uppercase; letter-spacing:.03em; margin-bottom:7px; }
+  .opt{ display:flex; align-items:center; gap:10px; padding:9px 11px; border:1px solid var(--line);
+    border-radius:9px; margin-bottom:7px; cursor:pointer; transition:.12s; }
+  .opt:hover{ border-color:var(--navy2); }
+  .opt.on{ border-color:var(--navy); background:#f3f7fd; }
+  .opt input{ width:17px; height:17px; accent-color:var(--navy); }
+  .opt .ic{ width:28px; height:28px; font-size:15px; }
+  .opt .ot{ font-size:13.5px; font-weight:600; color:#1d2c47; }
+  .presets{ display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px; }
+  .preset{ font:inherit; font-size:12.5px; cursor:pointer; border:1px solid var(--navy);
+    color:var(--navy); background:#fff; border-radius:8px; padding:7px 11px; font-weight:600; }
+  .preset:hover{ background:var(--navy); color:#fff; }
+  .preset.clear{ border-color:var(--line); color:var(--muted); font-weight:400; }
+  .preset.clear:hover{ background:#eef1f5; color:#333; }
+
+  .result{ background:var(--navy); color:#fff; border-radius:var(--radius); padding:18px; }
+  .result .big{ font-size:13px; opacity:.8; }
+  .result .ctx{ display:inline-flex; align-items:center; gap:7px; background:rgba(255,255,255,.15);
+    border:1px solid rgba(255,255,255,.25); border-radius:999px; padding:5px 13px;
+    font-size:12.5px; font-weight:700; margin-bottom:13px; }
+  .result .amount{ font-size:40px; font-weight:800; line-height:1.05; margin:2px 0 2px; }
+  .result .amount.neg{ color:#ffcf6b; }
+  .result .sub{ font-size:13px; opacity:.85; }
+  .ba{ margin-top:16px; }
+  .ba .row{ display:flex; align-items:center; gap:10px; font-size:12.5px; margin-bottom:7px; }
+  .ba .row .lab{ width:62px; opacity:.85; }
+  .ba .track{ flex:1; background:rgba(255,255,255,.16); border-radius:6px; height:20px; position:relative; }
+  .ba .fill{ position:absolute; top:0; bottom:0; left:0; border-radius:6px; }
+  .ba .fill.a{ background:#9db7dc; }
+  .ba .fill.b{ background:var(--amber); }
+  .ba .row .num{ width:92px; text-align:right; font-weight:700; }
+  .result .tip{ font-size:11.5px; opacity:.7; margin-top:14px; line-height:1.4; }
+
+  .foot{ margin-top:22px; font-size:12px; color:var(--muted); line-height:1.5; }
+  .foot b{ color:#44506a; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="head">
+    <h1>Obras: ¿cuánto ahorra cada una?</h1>
+    <p>Ahorro <b>teórico</b> de consumo eléctrico (kWh por bimestre) que aportaría cada obra en una vivienda tipo
+       de barrio popular. Elegí el tipo de hogar y la estación, o cargá tu propio consumo. Modelo calibrado con consumo real de EDERSA.</p>
+  </div>
+
+  <!-- ===== CONTROLES ===== -->
+  <div class="block">
+    <div class="ctrl-row">
+      <div class="ctrl">
+        <span class="lbl">Tipo de hogar</span>
+        <div class="chips" id="chipsTipo"></div>
+      </div>
+      <div class="ctrl">
+        <span class="lbl">Estación</span>
+        <div class="seg" id="segEst">
+          <button data-est="Invierno" class="on">Invierno</button>
+          <button data-est="Verano">Verano</button>
+        </div>
+      </div>
+      <div class="ctrl">
+        <span class="lbl">Consumo actual</span>
+        <div class="consumo">
+          <input id="inpConsumo" type="number" min="0" step="10" />
+          <span class="u">kWh/bim</span>
+          <button class="mini" id="btnTipico">usar típico</button>
+        </div>
+      </div>
+    </div>
+    <div class="tipo-desc" id="tipoDesc"></div>
+  </div>
+
+  <!-- ===== REPARTO ===== -->
+  <div class="block">
+    <h2>¿En qué se te va el consumo? <small id="repSub"></small></h2>
+    <div class="stack" id="stack"></div>
+    <div class="legend">
+      <span><i class="dot" style="background:var(--clima)"></i> Climatización</span>
+      <span><i class="dot" style="background:var(--acs)"></i> Agua caliente</span>
+      <span><i class="dot" style="background:var(--resto)"></i> Resto (heladera, luz, TV…)</span>
+    </div>
+  </div>
+
+  <!-- ===== OBRA POR OBRA ===== -->
+  <div class="block">
+    <h2>Obra por obra <small>— ahorro de cada una por separado, ordenadas de mayor a menor</small></h2>
+    <div id="obras"></div>
+  </div>
+
+  <!-- ===== ARMÁ TU COMBO ===== -->
+  <div class="block">
+    <h2>Armá tu combo <small>— combiná obras y mirá el ahorro total</small></h2>
+    <div class="combo-grid">
+      <div>
+        <div class="presets">
+          <button class="preset" data-preset="combo1">Combo 1: aislar + leña + solar</button>
+          <button class="preset" data-preset="combo2">Combo 2: aislar + split + solar</button>
+          <button class="preset clear" data-preset="clear">Limpiar</button>
+        </div>
+        <div class="uso-group">
+          <div class="gl">Climatización</div>
+          <div id="optClima"></div>
+        </div>
+        <div class="uso-group">
+          <div class="gl">Agua caliente</div>
+          <div id="optAcs"></div>
+        </div>
+      </div>
+      <div>
+        <div class="result" id="result"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="foot" id="foot"></div>
+
+</div>
+
+<script>
+// ===================== DATOS DEL MODELO (hoja Coef_usos) =====================
+const DATA = {"A1": {"Invierno": {"desc": "Eléctrica sin leña, sin AA", "consumo": 1368.0474706541975, "clima": 0.5724818888232612, "acs": 0.24716983723708033, "resto": 0.18034827393965838, "celulosa": 0.13695415521882345, "estufa": 0.7, "split": 0.6428571428571428, "split_extra": 0, "timer": 0.22420405065374405, "solar": 0.3573708414541905}, "Verano": {"desc": "Eléctrica sin leña, sin AA", "consumo": 540.1275503933689, "clima": 0, "acs": 0.48633429307958864, "resto": 0.5136657069204115, "celulosa": 0, "estufa": 0, "split": 0, "split_extra": 90.89014598540146, "timer": 0.21711337412851553, "solar": 1}}, "A2": {"Invierno": {"desc": "Eléctrica sin leña, con AA", "consumo": 1252.533316931191, "clima": 0.4904806443260598, "acs": 0.31253856748660747, "resto": 0.19698078818733253, "celulosa": 0.20898783044278407, "estufa": 0.7, "split": 0.4625248262704314, "split_extra": 0, "timer": 0.20399378053931116, "solar": 0.30869020543609266}, "Verano": {"desc": "Eléctrica sin leña, con AA", "consumo": 686.8197397992683, "clima": 0.21470886343101414, "acs": 0.44318536065073466, "resto": 0.3421057759182511, "celulosa": 0.2739083104376469, "estufa": 0, "split": 0.30000000000000004, "split_extra": 0, "timer": 0.19736010289381206, "solar": 1}}, "B1": {"Invierno": {"desc": "Leña + eléctrica, sin AA", "consumo": 1245.6862501958922, "clima": 0.4868586821170444, "acs": 0.3150778007162527, "resto": 0.19806351716670298, "celulosa": 0.13695415521882345, "estufa": 0.7, "split": 0.6428571428571428, "split_extra": 0, "timer": 0.193158408118243, "solar": 0.3078855294625147}, "Verano": {"desc": "Leña + eléctrica, sin AA", "consumo": 582.7798775933688, "clima": 0, "acs": 0.5239283121000524, "resto": 0.4760716878999477, "celulosa": 0, "estufa": 0, "split": 0, "split_extra": 90.89014598540146, "timer": 0.1867847371060591, "solar": 1}}, "B2": {"Invierno": {"desc": "Leña + eléctrica, con AA", "consumo": 1237.3326926264701, "clima": 0.46632581787487615, "acs": 0.3342734862005055, "resto": 0.1994006959246183, "celulosa": 0.19733730568409208, "estufa": 0.7, "split": 0.49169126977971545, "split_extra": 0, "timer": 0.21002684526246362, "solar": 0.2921644260628086}, "Verano": {"desc": "Leña + eléctrica, con AA", "consumo": 705.6888074083636, "clima": 0.21143409810318467, "acs": 0.45560752487096023, "resto": 0.3329583770258552, "celulosa": 0.2739083104376469, "estufa": 0, "split": 0.30000000000000004, "split_extra": 0, "timer": 0.20325293109295506, "solar": 1}}, "C1": {"Invierno": {"desc": "Solo leña, sin AA", "consumo": 1047.6158764781974, "clima": 0.41923763266787456, "acs": 0.3452514271682335, "resto": 0.23551094016389196, "celulosa": 0.13695415521882345, "estufa": 0.7000000000000001, "split": 0.6428571428571429, "split_extra": 0, "timer": 0.20960543508092663, "solar": 0.33410132640255924}, "Verano": {"desc": "Solo leña, sin AA", "consumo": 558.610225513369, "clima": 0, "acs": 0.503329893853939, "resto": 0.49667010614606094, "celulosa": 0, "estufa": 0, "split": 0, "split_extra": 90.89014598540146, "timer": 0.20284121102264968, "solar": 1}}, "C2": {"Invierno": {"desc": "Solo leña, con AA (no lo usa en invierno)", "consumo": 1096.640967531333, "clima": 0.40049570734959, "acs": 0.3745218167947006, "resto": 0.22498247585570944, "celulosa": 0.13695415521882345, "estufa": 0.7000000000000001, "split": 0.6428571428571429, "split_extra": 0, "timer": 0.19898702218702322, "solar": 0.29422133818026225}, "Verano": {"desc": "Solo leña, con AA (no lo usa en invierno)", "consumo": 662.0947686485259, "clima": 0.1626647826880838, "acs": 0.48245399618459517, "resto": 0.35488122112732107, "celulosa": 0.2739083104376469, "estufa": 0, "split": 0.3, "split_extra": 0, "timer": 0.19247218785795014, "solar": 1}}};
+
+const REP = { A1:0.0978, A2:0.0857, B1:0.1527, B2:0.1890, C1:0.2154, C2:0.0462 };
+
+const TIPOS = [
+  { k:"A1", et:"Eléctrica · sin aire" },
+  { k:"A2", et:"Eléctrica · con aire" },
+  { k:"B1", et:"Leña + eléctrica · sin aire" },
+  { k:"B2", et:"Leña + eléctrica · con aire" },
+  { k:"C1", et:"Solo leña · sin aire" },
+  { k:"C2", et:"Solo leña · con aire" },
+];
+
+// obras: key del coef, uso, nombre, icono, color, nota
+const OBRAS = [
+  { id:"celulosa", uso:"clima", nombre:"Celulosa en techo", ic:"🏠", col:"var(--clima)",
+    nota:"Aísla el techo de chapa. Sobre calefactores el ahorro es parcial; sobre el aire acondicionado, completo." },
+  { id:"estufa", uso:"clima", nombre:"Estufa a leña (Social)", ic:"🔥", col:"var(--clima)",
+    nota:"Reemplaza el 70% de la calefacción eléctrica. En verano no interviene." },
+  { id:"split", uso:"clima", nombre:"Split frío/calor", ic:"❄️", col:"var(--clima)",
+    nota:"Invierno: reemplaza calefactores (o el aire viejo). Verano en casa sin aire: suma consumo nuevo." },
+  { id:"timer", uso:"acs", nombre:"Timer en termotanque", ic:"⏱️", col:"var(--acs)",
+    nota:"Apaga el tanque en las horas que no se usa; evita las pérdidas de calor." },
+  { id:"solar", uso:"acs", nombre:"Termotanque solar 150 L", ic:"☀️", col:"var(--acs)",
+    nota:"Precalienta el agua con el sol. En verano cubre casi toda la demanda." },
+];
+
+const COMBOS = {
+  combo1: ["celulosa","estufa","solar","timer"],
+  combo2: ["celulosa","split","solar","timer"],
+};
+
+// ===================== ESTADO =====================
+let tipo = "A1";
+let est  = "Invierno";
+let consumo = Math.round(DATA[tipo][est].consumo);
+let seleccion = new Set();   // ids tildados en "armá tu combo"
+
+// ===================== CÁLCULO (replica el Excel) =====================
+// Devuelve {ahorro, final, pct} para un set de obras aplicado a un consumo C.
+function calcular(ids, C){
+  const d = DATA[tipo][est];
+  // climatización: encadenado 1 - Π(1-coef)
+  let climaRest = 1;
+  ["celulosa","estufa","split"].forEach(k=>{ if(ids.has(k)) climaRest *= (1 - d[k]); });
+  const climaFrac = 1 - climaRest;
+  // agua caliente: suma, tope 1
+  let acsFrac = 0;
+  ["timer","solar"].forEach(k=>{ if(ids.has(k)) acsFrac += d[k]; });
+  acsFrac = Math.min(1, acsFrac);
+  // ahorro base
+  let ahorro = C * (d.clima * climaFrac + d.acs * acsFrac);
+  // split en vivienda sin aire, en verano: suma consumo nuevo
+  if(ids.has("split")) ahorro -= d.split_extra;
+  const final = C - ahorro;
+  return { ahorro, final, pct: C>0 ? ahorro/C : 0 };
+}
+
+// ===================== FORMATO =====================
+const nf = new Intl.NumberFormat("es-AR");
+const fk = v => nf.format(Math.round(v));
+const fp = v => (v*100).toFixed(0) + "%";
+
+// ===================== RENDER =====================
+function render(){
+  const d = DATA[tipo][est];
+
+  // descripción del tipo
+  document.getElementById("tipoDesc").innerHTML =
+    `<b>${tipo} · ${d.desc}.</b> Representa el ${fp(REP[tipo])} de los hogares relevados. ` +
+    `Consumo típico en ${est.toLowerCase()}: <b>${fk(d.consumo)} kWh/bim</b> (todas con termotanque eléctrico, 48 m²).`;
+
+  // ---- reparto ----
+  const clima = consumo * d.clima, acs = consumo * d.acs, resto = consumo * d.resto;
+  document.getElementById("repSub").textContent = `sobre ${fk(consumo)} kWh/bim`;
+  const stack = document.getElementById("stack");
+  stack.innerHTML = "";
+  [["Climatización",clima,"var(--clima)"],["Agua caliente",acs,"var(--acs)"],["Resto",resto,"var(--resto)"]]
+    .forEach(([lab,val,col])=>{
+      if(consumo<=0) return;
+      const w = val/consumo*100;
+      const el = document.createElement("div");
+      el.style.background = col; el.style.width = w + "%";
+      el.textContent = w >= 12 ? fk(val)+" kWh" : "";
+      el.title = `${lab}: ${fk(val)} kWh (${fp(val/consumo)})`;
+      stack.appendChild(el);
+    });
+
+  // ---- obra por obra ----
+  const filas = OBRAS.map(o=>{
+    const r = calcular(new Set([o.id]), consumo);
+    return { o, ...r };
+  });
+  // máximo absoluto para escalar barras
+  const maxAbs = Math.max(1, ...filas.map(f=>Math.abs(f.ahorro)));
+  // ordenar por ahorro desc
+  filas.sort((a,b)=> b.ahorro - a.ahorro);
+
+  const cont = document.getElementById("obras");
+  cont.innerHTML = "";
+  filas.forEach(f=>{
+    const neg = f.ahorro < -0.5;
+    const w = Math.abs(f.ahorro)/maxAbs*100;
+    const div = document.createElement("div");
+    div.className = "obra";
+    div.innerHTML = `
+      <div class="n">
+        <div class="ic" style="background:${f.o.col}22;color:${f.o.col}">${f.o.ic}</div>
+        <div><div class="nm">${f.o.nombre}</div>
+          <div class="tag">${f.o.uso==="clima"?"Climatización":"Agua caliente"}</div></div>
+      </div>
+      <div class="barwrap"><div class="bar ${neg?"neg":""}" style="width:${w}%"></div></div>
+      <div class="val">
+        <div class="kwh ${neg?"neg":(f.ahorro<0.5?"zero":"")}">${neg?"▲ "+fk(Math.abs(f.ahorro)):(f.ahorro<0.5?"0":"▼ "+fk(f.ahorro))}</div>
+        <div class="pct">${neg?"más consumo":(f.ahorro<0.5?"sin efecto en esta estación":fp(f.pct)+" del total")}</div>
+      </div>
+      <div class="nota">${f.o.nota}${neg?` <span class="warn">⚠ En esta vivienda, en verano, el split suma consumo (no había aire).</span>`:""}</div>
+    `;
+    cont.appendChild(div);
+  });
+
+  // ---- armá tu combo ----
+  renderOpts();
+  renderResult();
+}
+
+function renderOpts(){
+  const mk = (list, host)=>{
+    host.innerHTML = "";
+    list.forEach(o=>{
+      const on = seleccion.has(o.id);
+      const div = document.createElement("label");
+      div.className = "opt" + (on?" on":"");
+      div.innerHTML = `<input type="checkbox" ${on?"checked":""} data-id="${o.id}">
+        <div class="ic" style="background:${o.col}22;color:${o.col}">${o.ic}</div>
+        <div class="ot">${o.nombre}</div>`;
+      div.querySelector("input").addEventListener("change", e=>{
+        if(e.target.checked) seleccion.add(o.id); else seleccion.delete(o.id);
+        render();
+      });
+      host.appendChild(div);
+    });
+  };
+  mk(OBRAS.filter(o=>o.uso==="clima"), document.getElementById("optClima"));
+  mk(OBRAS.filter(o=>o.uso==="acs"),   document.getElementById("optAcs"));
+}
+
+function renderResult(){
+  const host = document.getElementById("result");
+  const etl = (TIPOS.find(t=>t.k===tipo)||{}).et || "";
+  const ctx = `<div class="ctx">${est==="Verano"?"☀️":"❄️"} ${tipo} · ${etl} · ${est}</div>`;
+  if(seleccion.size===0){
+    host.innerHTML = ctx + `<div class="big">Elegí una o más obras</div>
+      <div class="amount" style="font-size:22px;opacity:.65">—</div>
+      <div class="sub">Tildá obras de la izquierda o usá un combo.</div>`;
+    return;
+  }
+  const r = calcular(seleccion, consumo);
+  const neg = r.ahorro < -0.5;
+  const maxC = Math.max(consumo, r.final);
+  host.innerHTML = ctx + `
+    <div class="big">Ahorro total estimado</div>
+    <div class="amount ${neg?"neg":""}">${neg?"▲ ":"▼ "}${fk(Math.abs(r.ahorro))} <span style="font-size:18px;font-weight:600">kWh/bim</span></div>
+    <div class="sub">${neg? "Aumenta el consumo en esta combinación" : "Equivale al <b>"+fp(r.pct)+"</b> de tu consumo"}</div>
+    <div class="ba">
+      <div class="row"><span class="lab">Hoy</span>
+        <div class="track"><div class="fill a" style="width:${consumo/maxC*100}%"></div></div>
+        <span class="num">${fk(consumo)}</span></div>
+      <div class="row"><span class="lab">Con obras</span>
+        <div class="track"><div class="fill b" style="width:${Math.max(0,r.final)/maxC*100}%"></div></div>
+        <span class="num">${fk(r.final)}</span></div>
+    </div>
+    <div class="tip">Dentro de la climatización las obras no se suman: cada una ahorra sobre lo que dejan las otras (se encadenan). En agua caliente, timer y solar se suman hasta el 100%.</div>
+  `;
+}
+
+// ===================== CONTROLES =====================
+function buildChips(){
+  const host = document.getElementById("chipsTipo");
+  TIPOS.forEach(t=>{
+    const b = document.createElement("button");
+    b.className = "chip" + (t.k===tipo?" on":"");
+    b.innerHTML = t.k;
+    b.title = t.et;
+    b.addEventListener("click", ()=>{
+      tipo = t.k;
+      host.querySelectorAll(".chip").forEach(c=>c.classList.remove("on"));
+      b.classList.add("on");
+      consumo = Math.round(DATA[tipo][est].consumo);
+      document.getElementById("inpConsumo").value = consumo;
+      render();
+    });
+    host.appendChild(b);
+  });
+}
+document.getElementById("segEst").addEventListener("click", e=>{
+  const b = e.target.closest("button"); if(!b) return;
+  est = b.dataset.est;
+  document.querySelectorAll("#segEst button").forEach(x=>x.classList.remove("on"));
+  b.classList.add("on");
+  consumo = Math.round(DATA[tipo][est].consumo);
+  document.getElementById("inpConsumo").value = consumo;
+  render();
+});
+document.getElementById("inpConsumo").addEventListener("input", e=>{
+  consumo = Math.max(0, +e.target.value || 0); render();
+});
+document.getElementById("btnTipico").addEventListener("click", ()=>{
+  consumo = Math.round(DATA[tipo][est].consumo);
+  document.getElementById("inpConsumo").value = consumo; render();
+});
+document.querySelectorAll(".preset").forEach(p=>{
+  p.addEventListener("click", ()=>{
+    const k = p.dataset.preset;
+    seleccion = new Set(k==="clear" ? [] : COMBOS[k]);
+    render();
+  });
+});
+
+// ===================== PIE =====================
+document.getElementById("foot").innerHTML =
+  `<b>Cómo leerlo.</b> Son estimaciones teóricas en kWh (sin pesos), para seis viviendas tipo que representan el 79% de los hogares
+   relevados por EDERSA en barrios populares de Río Negro. El modelo está calibrado con el consumo real facturado de 114 hogares.
+   Cada obra actúa sobre un uso del hogar; por eso el ahorro depende de cómo calefacciona y de la estación. Fuente:
+   <b>Ahorro_teorico_enlatados_vivienda_tipo.xlsx</b> (hojas Coef_usos y Planilla_intervenciones).`;
+
+// ===================== INIT =====================
+buildChips();
+document.getElementById("inpConsumo").value = consumo;
+render();
+</script>
+</body>
+</html>
