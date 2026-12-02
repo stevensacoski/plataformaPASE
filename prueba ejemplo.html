@@ -15,10 +15,9 @@
   aca solo se guardan las URLs. Editar una app no afecta a la otra.
 
   >>> PARA EDITAR: cambiá solo el objeto VISTAS de abajo. <<<
-  - 'Barrios' y 'Obras' hoy apuntan al Streamlit del compañero.
-    (Si el Streamlit pasa a leer ?page=... se puede hacer que
-     cada boton abra una seccion distinta; ver nota al final.)
-  - 'Mapas' apunta a tu visor de GitHub Pages.
+  - 'Datos' apunta al Streamlit del compañero.
+  - 'Obras'  apunta a NUESTRO simulador de ahorro (carpeta obras/).
+  - 'Mapas'  apunta a tu visor de GitHub Pages.
   ============================================================
 -->
 
@@ -122,14 +121,16 @@
   // =========================================================
   const STREAMLIT = "https://edersa-explorador-prueba.streamlit.app/?embed=true";
   const VISOR     = "https://stevensacoski.github.io/vis-ed-rn-el/";
+  const OBRAS     = "obras/";   // simulador propio: carpeta obras/ junto a este index.html
+                                // (si lo publicás en OTRO repo, poné acá su URL completa)
 
   const VISTAS = {
-    barrios: { label: "Barrios", url: STREAMLIT },
-    obras:   { label: "Obras",   url: STREAMLIT },
-    mapas:   { label: "Mapas",   url: VISOR     },
+    datos: { label: "Datos", url: STREAMLIT },  // app Streamlit del compañero
+    obras: { label: "Obras", url: OBRAS     },  // nuestro simulador de ahorro
+    mapas: { label: "Mapas", url: VISOR     },  // tu visor de mapas
   };
 
-  const INICIAL = "barrios"; // vista que se muestra al abrir
+  const INICIAL = "datos"; // vista que se muestra al abrir
   // =========================================================
 
   const iframe  = document.getElementById("vista");
