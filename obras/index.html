@@ -238,6 +238,7 @@
             <div class="presets">
               <button class="preset" data-preset="combo1">Combo 1: aislar + leña + solar</button>
               <button class="preset" data-preset="combo2">Combo 2: aislar + split + solar</button>
+              <button class="preset" data-preset="combo3">Combo 3: aislar + leña + split + solar</button>
               <button class="preset clear" data-preset="clear">Limpiar</button>
             </div>
             <div class="uso-group"><div class="gl">Climatización</div><div id="optClima"></div></div>
@@ -298,7 +299,7 @@
         <h3><span class="nn">5</span>Las obras (enlatados)</h3>
         <p>Cinco medidas; cada una actúa sobre un uso del hogar:</p>
         <div class="mcards" id="metoObras"></div>
-        <p style="margin-top:12px">Y dos combos predefinidos: <b>Combo 1</b> (celulosa + estufa + solar + timer) y <b>Combo 2</b> (celulosa + split + solar + timer).</p>
+        <p style="margin-top:12px">Y tres combos predefinidos: <b>Combo 1</b> (celulosa + estufa + solar + timer), <b>Combo 2</b> (celulosa + split + solar + timer) y <b>Combo 3</b> (celulosa + estufa + split + solar + timer).</p>
       </section>
 
       <section>
@@ -309,6 +310,7 @@
           <li><b>Agua caliente:</b> timer y solar se <b>suman</b>, hasta el 100%.</li>
           <li><b>Factor de concreción:</b> sobre los calefactores (que se usan por horas), el ahorro de la celulosa se toma a la mitad (0,5): parte se traduce en más confort y no en menos kWh.</li>
           <li><b>Split sin aire, en verano:</b> si la casa no tenía aire, el split nuevo <b>suma</b> consumo de refrigeración → ahorro negativo.</li>
+          <li><b>Estufa + split juntos:</b> el split cubre la calefacción que la estufa no desplaza, así que combinados ahorran más que por separado (es el caso del Combo 3).</li>
           <li>Los ahorros <b>no se suman entre medidas</b>: los combos se calculan en cadena (envolvente → equipos).</li>
         </ul>
       </section>
@@ -339,7 +341,7 @@
 
 <script>
 // ===================== DATOS DEL MODELO (hoja Coef_usos) =====================
-const DATA = {"A1": {"Invierno": {"desc": "Eléctrica sin leña, sin AA", "consumo": 1368.0474706541975, "clima": 0.5724818888232612, "acs": 0.24716983723708033, "resto": 0.18034827393965838, "celulosa": 0.13695415521882345, "estufa": 0.7, "split": 0.6428571428571428, "split_extra": 0, "timer": 0.22420405065374405, "solar": 0.3573708414541905}, "Verano": {"desc": "Eléctrica sin leña, sin AA", "consumo": 540.1275503933689, "clima": 0, "acs": 0.48633429307958864, "resto": 0.5136657069204115, "celulosa": 0, "estufa": 0, "split": 0, "split_extra": 90.89014598540146, "timer": 0.21711337412851553, "solar": 1}}, "A2": {"Invierno": {"desc": "Eléctrica sin leña, con AA", "consumo": 1252.533316931191, "clima": 0.4904806443260598, "acs": 0.31253856748660747, "resto": 0.19698078818733253, "celulosa": 0.20898783044278407, "estufa": 0.7, "split": 0.4625248262704314, "split_extra": 0, "timer": 0.20399378053931116, "solar": 0.30869020543609266}, "Verano": {"desc": "Eléctrica sin leña, con AA", "consumo": 686.8197397992683, "clima": 0.21470886343101414, "acs": 0.44318536065073466, "resto": 0.3421057759182511, "celulosa": 0.2739083104376469, "estufa": 0, "split": 0.30000000000000004, "split_extra": 0, "timer": 0.19736010289381206, "solar": 1}}, "B1": {"Invierno": {"desc": "Leña + eléctrica, sin AA", "consumo": 1245.6862501958922, "clima": 0.4868586821170444, "acs": 0.3150778007162527, "resto": 0.19806351716670298, "celulosa": 0.13695415521882345, "estufa": 0.7, "split": 0.6428571428571428, "split_extra": 0, "timer": 0.193158408118243, "solar": 0.3078855294625147}, "Verano": {"desc": "Leña + eléctrica, sin AA", "consumo": 582.7798775933688, "clima": 0, "acs": 0.5239283121000524, "resto": 0.4760716878999477, "celulosa": 0, "estufa": 0, "split": 0, "split_extra": 90.89014598540146, "timer": 0.1867847371060591, "solar": 1}}, "B2": {"Invierno": {"desc": "Leña + eléctrica, con AA", "consumo": 1237.3326926264701, "clima": 0.46632581787487615, "acs": 0.3342734862005055, "resto": 0.1994006959246183, "celulosa": 0.19733730568409208, "estufa": 0.7, "split": 0.49169126977971545, "split_extra": 0, "timer": 0.21002684526246362, "solar": 0.2921644260628086}, "Verano": {"desc": "Leña + eléctrica, con AA", "consumo": 705.6888074083636, "clima": 0.21143409810318467, "acs": 0.45560752487096023, "resto": 0.3329583770258552, "celulosa": 0.2739083104376469, "estufa": 0, "split": 0.30000000000000004, "split_extra": 0, "timer": 0.20325293109295506, "solar": 1}}, "C1": {"Invierno": {"desc": "Solo leña, sin AA", "consumo": 1047.6158764781974, "clima": 0.41923763266787456, "acs": 0.3452514271682335, "resto": 0.23551094016389196, "celulosa": 0.13695415521882345, "estufa": 0.7000000000000001, "split": 0.6428571428571429, "split_extra": 0, "timer": 0.20960543508092663, "solar": 0.33410132640255924}, "Verano": {"desc": "Solo leña, sin AA", "consumo": 558.610225513369, "clima": 0, "acs": 0.503329893853939, "resto": 0.49667010614606094, "celulosa": 0, "estufa": 0, "split": 0, "split_extra": 90.89014598540146, "timer": 0.20284121102264968, "solar": 1}}, "C2": {"Invierno": {"desc": "Solo leña, con AA (no lo usa en invierno)", "consumo": 1096.640967531333, "clima": 0.40049570734959, "acs": 0.3745218167947006, "resto": 0.22498247585570944, "celulosa": 0.13695415521882345, "estufa": 0.7000000000000001, "split": 0.6428571428571429, "split_extra": 0, "timer": 0.19898702218702322, "solar": 0.29422133818026225}, "Verano": {"desc": "Solo leña, con AA (no lo usa en invierno)", "consumo": 662.0947686485259, "clima": 0.1626647826880838, "acs": 0.48245399618459517, "resto": 0.35488122112732107, "celulosa": 0.2739083104376469, "estufa": 0, "split": 0.3, "split_extra": 0, "timer": 0.19247218785795014, "solar": 1}}};
+const DATA = {"A1": {"Invierno": {"desc": "Eléctrica sin leña, sin AA", "consumo": 1368.0474706541975, "clima": 0.5724818888232612, "acs": 0.24716983723708033, "resto": 0.18034827393965838, "celulosa": 0.13695415521882345, "estufa": 0.5, "split": 0.32142857142857145, "split_extra": 0, "timer": 0.22420405065374405, "solar": 0.3573708414541905, "split_estufa": 0.6428571428571428}, "Verano": {"desc": "Eléctrica sin leña, sin AA", "consumo": 540.1275503933689, "clima": 0, "acs": 0.48633429307958864, "resto": 0.5136657069204115, "celulosa": 0, "estufa": 0, "split": 0, "split_extra": 90.89014598540146, "timer": 0.21711337412851553, "solar": 0.75, "split_estufa": 0}}, "A2": {"Invierno": {"desc": "Eléctrica sin leña, con AA", "consumo": 1252.533316931191, "clima": 0.4904806443260598, "acs": 0.31253856748660747, "resto": 0.19698078818733253, "celulosa": 0.20898783044278407, "estufa": 0.5, "split": 0.3101578016419019, "split_extra": 0, "timer": 0.20399378053931116, "solar": 0.30869020543609266, "split_estufa": 0.46252482627043134}, "Verano": {"desc": "Eléctrica sin leña, con AA", "consumo": 686.8197397992683, "clima": 0.21470886343101414, "acs": 0.44318536065073466, "resto": 0.3421057759182511, "celulosa": 0.2739083104376469, "estufa": 0, "split": 0.30000000000000004, "split_extra": 0, "timer": 0.19736010289381206, "solar": 0.75, "split_estufa": 0.30000000000000004}}, "B1": {"Invierno": {"desc": "Leña + eléctrica, sin AA", "consumo": 1245.6862501958922, "clima": 0.4868586821170444, "acs": 0.3150778007162527, "resto": 0.19806351716670298, "celulosa": 0.13695415521882345, "estufa": 0.5, "split": 0.3214285714285714, "split_extra": 0, "timer": 0.193158408118243, "solar": 0.3078855294625147, "split_estufa": 0.6428571428571428}, "Verano": {"desc": "Leña + eléctrica, sin AA", "consumo": 582.7798775933688, "clima": 0, "acs": 0.5239283121000524, "resto": 0.4760716878999477, "celulosa": 0, "estufa": 0, "split": 0, "split_extra": 90.89014598540146, "timer": 0.1867847371060591, "solar": 0.75, "split_estufa": 0}}, "B2": {"Invierno": {"desc": "Leña + eléctrica, con AA", "consumo": 1237.3326926264701, "clima": 0.46632581787487615, "acs": 0.3342734862005055, "resto": 0.1994006959246183, "celulosa": 0.19733730568409208, "estufa": 0.5, "split": 0.3119807043612323, "split_extra": 0, "timer": 0.21002684526246362, "solar": 0.2921644260628086, "split_estufa": 0.49169126977971545}, "Verano": {"desc": "Leña + eléctrica, con AA", "consumo": 705.6888074083636, "clima": 0.21143409810318467, "acs": 0.45560752487096023, "resto": 0.3329583770258552, "celulosa": 0.2739083104376469, "estufa": 0, "split": 0.30000000000000004, "split_extra": 0, "timer": 0.20325293109295506, "solar": 0.75, "split_estufa": 0.30000000000000004}}, "C1": {"Invierno": {"desc": "Solo leña, sin AA", "consumo": 1047.6158764781974, "clima": 0.41923763266787456, "acs": 0.3452514271682335, "resto": 0.23551094016389196, "celulosa": 0.13695415521882345, "estufa": 0.5, "split": 0.32142857142857145, "split_extra": 0, "timer": 0.20960543508092663, "solar": 0.33410132640255924, "split_estufa": 0.6428571428571428}, "Verano": {"desc": "Solo leña, sin AA", "consumo": 558.610225513369, "clima": 0, "acs": 0.503329893853939, "resto": 0.49667010614606094, "celulosa": 0, "estufa": 0, "split": 0, "split_extra": 90.89014598540146, "timer": 0.20284121102264968, "solar": 0.75, "split_estufa": 0}}, "C2": {"Invierno": {"desc": "Solo leña, con AA (no lo usa en invierno)", "consumo": 1096.640967531333, "clima": 0.40049570734959, "acs": 0.3745218167947006, "resto": 0.22498247585570944, "celulosa": 0.13695415521882345, "estufa": 0.5, "split": 0.32142857142857145, "split_extra": 0, "timer": 0.19898702218702322, "solar": 0.29422133818026225, "split_estufa": 0.6428571428571428}, "Verano": {"desc": "Solo leña, con AA (no lo usa en invierno)", "consumo": 662.0947686485259, "clima": 0.1626647826880838, "acs": 0.48245399618459517, "resto": 0.35488122112732107, "celulosa": 0.2739083104376469, "estufa": 0, "split": 0.3, "split_extra": 0, "timer": 0.19247218785795014, "solar": 0.75, "split_estufa": 0.29999999999999993}}};
 const REP = { A1:0.0978, A2:0.0857, B1:0.1527, B2:0.1890, C1:0.2154, C2:0.0462 };
 const TIPOS = [
   { k:"A1", et:"Eléctrica · sin aire" }, { k:"A2", et:"Eléctrica · con aire" },
@@ -350,15 +352,15 @@ const OBRAS = [
   { id:"celulosa", uso:"clima", nombre:"Celulosa en techo", ic:"🏠", col:"var(--clima)",
     nota:"Aísla el techo de chapa. Sobre calefactores el ahorro es parcial; sobre el aire acondicionado, completo." },
   { id:"estufa", uso:"clima", nombre:"Estufa a leña (Social)", ic:"🔥", col:"var(--clima)",
-    nota:"Reemplaza el 70% de la calefacción eléctrica. En verano no interviene." },
+    nota:"Reemplaza el 50% de la calefacción eléctrica. En verano no interviene." },
   { id:"split", uso:"clima", nombre:"Split frío/calor", ic:"❄️", col:"var(--clima)",
     nota:"Invierno: reemplaza calefactores (o el aire viejo). Verano en casa sin aire: suma consumo nuevo." },
   { id:"timer", uso:"acs", nombre:"Timer en termotanque", ic:"⏱️", col:"var(--acs)",
     nota:"Apaga el tanque en las horas que no se usa; evita las pérdidas de calor." },
   { id:"solar", uso:"acs", nombre:"Termotanque solar 150 L", ic:"☀️", col:"var(--acs)",
-    nota:"Precalienta el agua con el sol. En verano cubre casi toda la demanda." },
+    nota:"Precalienta el agua con el sol. En verano cubre buena parte (hasta ~75%, tope por ensayos)." },
 ];
-const COMBOS = { combo1:["celulosa","estufa","solar","timer"], combo2:["celulosa","split","solar","timer"] };
+const COMBOS = { combo1:["celulosa","estufa","solar","timer"], combo2:["celulosa","split","solar","timer"], combo3:["celulosa","estufa","split","solar","timer"] };
 
 // ===================== ESTADO =====================
 let tipo="A1", est="Invierno";
@@ -369,7 +371,10 @@ let seleccion = new Set();
 function calcular(ids, C){
   const d = DATA[tipo][est];
   let climaRest = 1;
-  ["celulosa","estufa","split"].forEach(k=>{ if(ids.has(k)) climaRest *= (1 - d[k]); });
+  if(ids.has("celulosa")) climaRest *= (1 - d.celulosa);
+  if(ids.has("estufa"))   climaRest *= (1 - d.estufa);
+  // si hay estufa + split, el split cubre lo que la estufa no desplaza (coef mayor)
+  if(ids.has("split"))    climaRest *= (1 - (ids.has("estufa") ? d.split_estufa : d.split));
   const climaFrac = 1 - climaRest;
   let acsFrac = 0;
   ["timer","solar"].forEach(k=>{ if(ids.has(k)) acsFrac += d[k]; });
