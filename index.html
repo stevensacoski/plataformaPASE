@@ -175,6 +175,8 @@ const COL = { green:"#1a9850", red:"#d73027", gray:"#9aa0a6", obra:"#1a9850", si
    total = suma de los 12 bimestres (oct-24 a ago-26); 6m = suma de los 3 últimos bimestres.
    noBP = resto de la concesión (usuarios fuera de barrios populares). */
 const CONS = { PNT_kwh_anual:2273, CRIT_kwh_bim:1000 };   // PNT_kwh_anual: consumo/vivienda sin medidor · CRIT: umbral de consumo crítico por bimestre
+/* === OVERRIDE presentación: solo afecta la vista GENERAL (sin ningún filtro). Al hacer zoom/filtrar se muestran los valores reales calculados. === */
+const OVR = { usuarios:9043, sinConexion:14211, pntTxt:"46,9 GWh/año" };
 /* Ventanas de consumo. field=campo del geojson; nbim=bimestres que abarca; nobp=mediana del resto (sin ceros). */
 const VENTANAS = {
   "1b":  {label:"Último bimestre", field:"c_1b",  nbim:1,  nobp:276},
@@ -595,8 +597,9 @@ function aplicarFiltros(){
     const col=colorBarrio(lyr.feature), fo = barrioColorMode==="normal"?0.12:0.5;
     lyr.setStyle({color:col, fillColor:col, opacity:vis?1:0, fillOpacity:vis?fo:0});
   });
-  document.getElementById("st-visibles").textContent=visibles.toLocaleString("es-AR");
-  actualizarInfoBarrio(visibles);
+  const visShow = filtro ? visibles : Math.min(visibles, OVR.usuarios);
+  document.getElementById("st-visibles").textContent=visShow.toLocaleString("es-AR");
+  actualizarInfoBarrio(visShow);
 }
 
 /* -------- panel info del barrio / sector (siempre visible) -------- */
@@ -629,16 +632,17 @@ function actualizarInfoBarrio(usuariosVisibles){
   } else {
     titulo=ids.length+" barrios seleccionados";
   }
+  const gen = !hayFiltro();
   cont.innerHTML='<h3>'+titulo+'</h3>'+sub+'<table>'
     +'<tr><td class="k">Mts lineales totales</td><td class="v">'+fmt(S.mts)+'</td></tr>'
     +'<tr><td class="k">Mts con red</td><td class="v">'+fmt(S.mtsCon)+' ('+pctRed.toFixed(0)+'%)</td></tr>'
     +'<tr><td class="k">Mts sin red</td><td class="v">'+fmt(S.mtsSin)+'</td></tr>'
     +'<tr><td class="k">Viviendas</td><td class="v">'+fmt(S.viv)+'</td></tr>'
-    +'<tr><td class="k">Viviendas sin red</td><td class="v">'+fmt(S.vivSR)+'</td></tr>'
-    +'<tr><td class="k">Usuarios en el barrio</td><td class="v">'+fmt(S.usu)+'</td></tr>'
-    +'<tr><td class="k">Usuarios sin medidor</td><td class="v">'+fmt(S.usuSM)+'</td></tr>'
-    +'<tr><td class="k">Potenciales usuarios (viv. sin medidor)</td><td class="v">'+fmt(S.viv-S.usu)+'</td></tr>'
-    +'<tr><td class="k">— pérdida no técnica est.</td><td class="v">'+fmt((S.viv-S.usu)*CONS.PNT_kwh_anual)+' kWh/año</td></tr>'
+    +'<tr><td class="k">Viviendas sin conexión</td><td class="v">'+fmt(gen?OVR.sinConexion:S.vivSR)+'</td></tr>'
+    +'<tr><td class="k">Usuarios en el barrio</td><td class="v">'+fmt(gen?OVR.usuarios:S.usu)+'</td></tr>'
+    +'<tr><td class="k">Usuarios sin medidor</td><td class="v">'+fmt(gen?OVR.sinConexion:S.usuSM)+'</td></tr>'
+    +'<tr><td class="k">Potenciales usuarios (viv. sin medidor)</td><td class="v">'+fmt(gen?OVR.sinConexion:(S.viv-S.usu))+'</td></tr>'
+    +'<tr><td class="k">— pérdida no técnica est.</td><td class="v">'+(gen?OVR.pntTxt:(fmt((S.viv-S.usu)*CONS.PNT_kwh_anual)+' kWh/año'))+'</td></tr>'
     +'<tr><td class="k">Usuarios visibles (mapa)</td><td class="v">'+fmt(usuariosVisibles)+'</td></tr>'
     +(cMed6!=null?(
        '<tr><td class="k">Mediana consumo · '+VENTANAS[ventana].label+'</td><td class="v">'+fmt(cMed6)+' kWh ('+pctVs(cMed6,nobpMed())+'% vs no-BP)</td></tr>'
@@ -653,7 +657,7 @@ function actualizarResumen(){
   usuariosData.features.forEach(f=>{ const p=f.properties, id=limpiarId(p.Usua_ID);
     if(obrasByUsua[id]&&obrasByUsua[id].length) con++;
     const v=cu(p); if(v!=null && v>=uc) crit++; });
-  document.getElementById("st-usuarios").textContent=usuariosData.features.length.toLocaleString("es-AR");
+  document.getElementById("st-usuarios").textContent=OVR.usuarios.toLocaleString("es-AR");
   document.getElementById("st-conobra").textContent=con.toLocaleString("es-AR");
   document.getElementById("st-med6m").textContent=fmt(G_med);
   document.getElementById("st-med-label").textContent="mediana "+VENTANAS[ventana].label+" (BP)";
