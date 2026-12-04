@@ -95,6 +95,42 @@
   }
   @keyframes spin{ to{ transform:rotate(360deg); } }
 
+  /* ---------- candado de entrada ---------- */
+  #login{
+    position:fixed; inset:0; z-index:50;
+    display:flex; align-items:center; justify-content:center;
+    background:var(--navy); padding:20px;
+  }
+  #login.oculto{ display:none; }
+  .login-card{
+    width:100%; max-width:340px; background:#fff; border-radius:14px;
+    padding:28px 26px 24px; box-shadow:0 10px 40px rgba(0,0,0,.35);
+    text-align:center;
+  }
+  .login-card .marca{
+    display:flex; align-items:center; justify-content:center; gap:9px;
+    font-weight:700; font-size:20px; color:var(--ink); margin-bottom:4px;
+  }
+  .login-card .marca .dot{
+    width:12px; height:12px; border-radius:50%; background:var(--amber);
+  }
+  .login-card p{ margin:2px 0 18px; font-size:13px; color:#5a6b7a; }
+  .login-card input{
+    width:100%; font:inherit; font-size:15px; padding:11px 13px;
+    border:1px solid #c7d0db; border-radius:9px; outline:none; margin-bottom:12px;
+  }
+  .login-card input:focus{ border-color:var(--navy); }
+  .login-card button{
+    width:100%; font:inherit; font-size:15px; font-weight:600; cursor:pointer;
+    color:#fff; background:var(--navy); border:0; border-radius:9px;
+    padding:11px; transition:background .15s;
+  }
+  .login-card button:hover{ background:var(--navy-2); }
+  #login-error{
+    min-height:18px; margin:10px 0 0; font-size:13px; color:#c0392b; display:none;
+  }
+  #login-error.visible{ display:block; }
+
   @media (max-width:560px){
     .brand small{ display:none; }
     nav button{ padding:8px 11px; font-size:13px; }
@@ -103,6 +139,16 @@
 </head>
 
 <body>
+  <div id="login">
+    <div class="login-card">
+      <div class="marca"><span class="dot"></span> EdERSA</div>
+      <p>Explorador territorial · acceso restringido</p>
+      <input id="login-clave" type="password" placeholder="Contraseña" autocomplete="off" />
+      <button id="login-ok" type="button">Entrar</button>
+      <p id="login-error">Contraseña incorrecta.</p>
+    </div>
+  </div>
+
   <header>
     <div class="brand">
       <span class="dot"></span> EdERSA
@@ -132,6 +178,13 @@
   };
 
   const INICIAL = "datos"; // vista que se muestra al abrir
+
+  // --- Candado de entrada (clave metida en el código) --------
+  // Cambiá SOLO el texto de abajo por la clave que quieras.
+  // OJO: es una barrera básica para que el público común no
+  // entre con el link; NO es seguridad real (alguien técnico
+  // puede verla mirando el código fuente de la página).
+  const CLAVE = "edersa2026";
   // =========================================================
 
   const iframe  = document.getElementById("vista");
@@ -172,15 +225,55 @@
     cargando.classList.remove("visible");
   });
 
-  // abre segun el #hash de la URL, o la vista inicial
-  const inicial = (location.hash || "").replace("#","");
-  mostrar(VISTAS[inicial] ? inicial : INICIAL);
-
   // permite cambiar con los botones Atras/Adelante del navegador
   window.addEventListener("hashchange", function(){
     const h = location.hash.replace("#","");
     if(VISTAS[h]) mostrar(h);
   });
+
+  // =========================================================
+  //  CANDADO DE ENTRADA
+  // =========================================================
+  let appIniciada = false;
+  function iniciarApp(){
+    if(appIniciada) return;         // el iframe no carga nada hasta entrar
+    appIniciada = true;
+    const inicial = (location.hash || "").replace("#","");
+    mostrar(VISTAS[inicial] ? inicial : INICIAL);
+  }
+
+  const login      = document.getElementById("login");
+  const loginClave = document.getElementById("login-clave");
+  const loginOk    = document.getElementById("login-ok");
+  const loginError = document.getElementById("login-error");
+
+  function recordado(){
+    try{ return sessionStorage.getItem("edersa_ok") === "1"; }catch(e){ return false; }
+  }
+  function desbloquear(){
+    login.classList.add("oculto");
+    iniciarApp();
+  }
+  function intentar(){
+    if(loginClave.value === CLAVE){
+      try{ sessionStorage.setItem("edersa_ok","1"); }catch(e){}
+      desbloquear();
+    }else{
+      loginError.classList.add("visible");
+      loginClave.value = "";
+      loginClave.focus();
+    }
+  }
+
+  loginOk.addEventListener("click", intentar);
+  loginClave.addEventListener("keydown", function(e){
+    if(e.key === "Enter"){ intentar(); }
+    else{ loginError.classList.remove("visible"); }
+  });
+
+  // si ya entró en esta sesión del navegador, no vuelve a pedir la clave
+  if(recordado()){ desbloquear(); }
+  else{ loginClave.focus(); }
 </script>
 
 <!--
